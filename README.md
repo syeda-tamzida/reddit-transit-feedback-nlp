@@ -101,6 +101,12 @@ Reddit's terms; keep this repository private unless redistribution is permitted.
 
 Human coding of the 60-comment evaluation set and the full relevance run are in progress.
 
+### Category discovery, animated
+
+![23 outside-taxonomy concerns grouped into 14 clusters and reviewed against the taxonomy](figures/category_discovery.gif)
+
+*The 23 outside-taxonomy concerns are grouped into 14 clusters, and each group is reviewed against the existing taxonomy: proposed as a new category (green), or rejected as not a transit concern or too vague (grey). One group (operator performance) is merged into onboard operations and conduct. Names and decisions come from `discovered_categories.csv`; dot positions are only for display. [MP4](figures/category_discovery.mp4) · made with `ONLY=discover python video/make_video.py . figures/category_discovery.mp4`.*
+
 ## Setup
 
 ```bash
