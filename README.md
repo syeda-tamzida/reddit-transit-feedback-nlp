@@ -267,7 +267,13 @@ huggingface-cli login                        # avoids download rate limits
 The code is released under the MIT License (see `LICENSE`). The license covers the code only; the
 Reddit comments in the data files remain subject to Reddit’s terms.
 
-## Authors
+## Author
 
-**Syeda Tamzida Akter** (Department of Civil, Environmental and Architectural Engineering) and
-**Vincent Nyamollo**, Worcester Polytechnic Institute.
+**Syeda Tamzida Akter**, Department of Civil, Environmental and Architectural Engineering,
+Worcester Polytechnic Institute.
+
+## Contributors
+
+| Contributor | Role |
+|---|---|
+| **Vincent Nyamollo** | CS554 project teammate, Worcester Polytechnic Institute |
