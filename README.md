@@ -1,92 +1,235 @@
-# Open-World Transit Feedback from Reddit
+# Same Need, New Words?
 
-Collecting, filtering, and labeling Reddit comments about public transit from many cities, so that a
-model can learn **what riders ask for, where they need it, and which concerns fall outside a fixed
-category list**.
+### Distinguishing Semantic Novelty from Domain Shift in Transportation Feedback
 
-Course project for CS554 Natural Language Processing (Prof. Xiaozhong Liu), Worcester Polytechnic
-Institute, Fall 2026. Team: Syeda Tamzida Akter and Vincent Nyamollo.
+![Python](https://img.shields.io/badge/Python-3.10%2B-3776AB?logo=python&logoColor=white)
+![PyTorch](https://img.shields.io/badge/PyTorch-fine--tuning-EE4C2C?logo=pytorch&logoColor=white)
+![Transformers](https://img.shields.io/badge/%F0%9F%A4%97%20Transformers-RoBERTa%20%7C%20Qwen2.5-FFD21E)
+![scikit-learn](https://img.shields.io/badge/scikit--learn-baselines-F7931E?logo=scikitlearn&logoColor=white)
+![License: MIT](https://img.shields.io/badge/License-MIT%20(code)-green)
 
-**Research question:** when a rider comment does not fit the taxonomy, is it a genuinely new need
-(semantic novelty) or a familiar need written in Reddit style (domain shift)?
+Course project for **CS554 Natural Language Processing** (Prof. Xiaozhong Liu), Worcester Polytechnic
+Institute, Fall 2026. Team: **Syeda Tamzida Akter** and **Vincent Nyamollo**.
 
-## Motivation
+> [!IMPORTANT]
+> **Research question.** When a rider comment does not fit our transit-request taxonomy, is it a
+> **genuinely new need** (semantic novelty), or a **familiar need written in Reddit style** (domain shift)?
 
-Transit agencies receive large volumes of rider feedback, and LLM pipelines can now classify it into
-request types. Two gaps remain:
+---
 
-1. **Generality.** Models built on one agency's comments learn that city's place names and writing
-   style. Reddit discussions from many cities add informal language and different networks.
-2. **Open-world concerns.** A fixed category list misses needs riders actually raise (for example
-   personal safety, driver behaviour, or fares). These should be captured and reviewed, not forced
-   into the nearest category.
+## Contents
+
+[The idea](#the-idea) · [Key findings](#key-findings) · [Pipeline](#pipeline) · [Results](#results) ·
+[Repository layout](#repository-layout) · [Quick start](#quick-start) · [Data](#data) ·
+[Limitations and next steps](#limitations-and-next-steps)
+
+---
+
+## The idea
+
+Transit agencies sort rider feedback into a fixed list of request types, learned from **formal public
+comments**. Most riders, though, talk on **Reddit**, in a very different style. When a Reddit comment
+does not fit the list, there are two possible reasons:
+
+| | Comment | What it really is |
+|---|---|---|
+| **A** | “Please improve bus reliability.” | Formal comment: fits the taxonomy |
+| **B** | “My bus never shows up on time.” | **Same need, new words:** domain shift |
+| **C** | “i don’t know if it’s worth $6 over the $3 airbart, or the $1.95 city bus” | **Genuinely new need** (fares): semantic novelty |
+
+Confusing B with C either buries real new needs or invents fake categories. This project builds and
+tests a pipeline that tells them apart, and trains our own models so it runs without paying for an API.
+
+## Key findings
+
+| | Finding | Evidence |
+|---|---|---|
+| 1 | **Our own fine-tuned model matches GPT** at finding rider feedback | RoBERTa-base **0.82 F1** vs GPT filter 0.81, trained only on GPT labels |
+| 2 | **Domain shift is real**, and the best in-domain models lose the most | RoBERTa-base **0.81 → 0.38** from Pittsburgh to Reddit; 112 Reddit examples lift it to **0.53** |
+| 3 | **Novelty thresholds must be calibrated per platform** | False “new need” alarms drop from **up to 36% to 3–10%** |
+| 4 | **Distance detectors need a semantic space** | Near chance in word space (0.46–0.51 AUROC), **0.67** in fine-tuned transformer space |
+| 5 | **Fares and safety are the genuinely new needs** | 38 candidate groups → **6** after taxonomy-aware review; fares (53) and safety (28) lead |
+
+---
 
 ## Pipeline
 
-```
-Pushshift Reddit comments (Hugging Face)
-        |  1. get_reddit.py          select subreddits + transit keywords, month by month
-        v
-reddit_transit_all.csv  (41,907 comments)
-        |  2. filter_relevance.py    GPT screen: transit request or concern?  KEEP / DROP
-        v
-reddit_transit_concerns.csv
-        |  3. label_reddit.py        GPT labels: status, request types, evidence quote,
-        |                            location + location role, outside-taxonomy concerns
-        v
-reddit_labels_v3.jsonl  ->  filter_feedback.py  (in taxonomy / outside taxonomy / dropped)
-        |
-        +-- 4. score_reddit_eval.py     compare GPT labels with blind human coding
-        +-- 5. discover_categories.py   group outside-taxonomy concerns into candidate new categories
-        +-- 6. experiments/             TF-IDF baselines, domain shift, novelty detection + calibration
-        +-- 7. models/                  fine-tuned DistilRoBERTa, RoBERTa-base and Qwen2.5-0.5B (LoRA)
+```mermaid
+flowchart LR
+    A[("Pushshift Reddit<br/>41,907 transit comments<br/>14 subreddits")] --> B["① Filter<br/>GPT relevance screen<br/>1,574 of 3,000 kept"]
+    B --> C["② Extract<br/>status · category · subtype<br/>verbatim evidence · place"]
+    C --> D["③ Distill<br/>TF-IDF · DistilRoBERTa<br/>RoBERTa-base · Qwen2.5 + LoRA"]
+    C --> E["④ Detect novelty<br/>confidence vs distance<br/>per-platform threshold"]
+    D --> E
+    E --> F["⑤ Discover<br/>embed · cluster<br/>taxonomy-aware review"]
+    P[("Pittsburgh public<br/>comments, 7,196<br/>(private)")] -.-> D
+    H[["60 hand-coded<br/>test comments"]] -.-> B & C & D
 ```
 
-## Scripts
-
-| Step | Script | What it does |
-|---|---|---|
-| 0 | `list_months.py` | Lists the monthly files available in the Pushshift dataset |
-| 1 | `get_reddit.py` | Downloads one month at a time, keeps selected subreddits and comments matching transit keywords, deletes the raw file |
-| 1 | `combine.py` | Merges monthly files, removes duplicates, rejoins split punctuation |
-| 1 | `check_results.py` | Quick look at a monthly file (counts, sample comments) |
-| 2 | `filter_relevance.py` | Short, low-token GPT screen, 20 comments per call; keeps anything with a transit request or concern, and keeps when unsure |
-| 3 | `label_reddit.py` | Detailed labeling: feedback status (IN_TAXONOMY / OUTSIDE_TAXONOMY / NOT_RELEVANT_FEEDBACK), one request per distinct concern, verbatim evidence quote, location and location role |
-| 3 | `filter_feedback.py` | Splits labeled comments into in-taxonomy, outside-taxonomy, and dropped |
-| 4 | `score_reddit_eval.py` | Precision / recall / F1 for feedback detection, request types, request-location pairs, and outside-taxonomy concerns against blind human coding |
-| 5 | `discover_categories.py` | Embeds outside-taxonomy concerns, clusters them, and compares a plain naming baseline with a taxonomy-aware review that decides new category / existing category / not a transit concern, then merges near-duplicates |
-| — | `show_comments.py` | Prints labeled comments in a readable form (`in`, `outside`, `dropped`, `all`) |
-| 6 | `experiments/exp_all.py` | TF-IDF + logistic regression: relevance filter trained on GPT labels (vs keyword rule), and category classification under domain shift (Pittsburgh only, Reddit only, both) |
-| 6 | `experiments/human_a.py` | Scores every relevance filter against the 60 hand-coded comments |
-| 6 | `experiments/novelty.py` | Novelty detection: confidence threshold vs distance to category centroid vs 10-nearest-neighbour distance, with Pittsburgh vs Reddit-calibrated thresholds |
-| 6 | `experiments/prep_colab.py` | Builds the training files for `models/` with the same splits |
-| 7 | `models/train_roberta.py` | Fine-tunes DistilRoBERTa for relevance and categories, then runs the novelty detectors in its embedding space |
-| 7 | `models/train_llm.py` | Same experiments with full RoBERTa-base (all weights) and the Qwen2.5-0.5B LLM with LoRA adapters (`python models/train_llm.py all`) |
-| 7 | `models/heldout_test.py` | Simulated unknown categories: hides each of three category groups during training and tests whether each detector flags them |
-| 7 | `models/RoBERTa_transit_finetune.ipynb` | Google Colab (GPU) version of the RoBERTa training |
-
-### Design choices
+<details>
+<summary><b>Design choices</b></summary>
 
 - **Evidence-grounded extraction.** Every extracted request must quote the comment. Quotes are checked
-  against the text; unsupported items are flagged for review, not silently dropped.
-- **Three-way status.** Off-topic text is separated from real concerns that the taxonomy does not cover,
-  so new concerns are kept for category discovery.
-- **Request-location pairs.** Each request carries its own location as written and a role
-  (problem location, origin, destination, requested location, route, systemwide).
-- **Versioned prompts.** Each prompt version writes its own output files so results stay comparable.
-- **Standard-library HTTP.** Scripts that call the OpenAI API use only the Python standard library.
+  against the text; unsupported items are flagged for review, not silently dropped (45 of 45 verified).
+- **Three-way status.** IN_TAXONOMY / OUTSIDE_TAXONOMY / NOT_RELEVANT_FEEDBACK, so real concerns the
+  taxonomy misses are kept for discovery instead of being forced into the nearest category.
+- **Request–place pairs.** Each request carries its own place as written and a role (problem location,
+  origin, destination, requested location, route, systemwide).
+- **Distillation.** GPT is the teacher, used once to label; our models are the students that run for free.
+- **Domain calibration.** A comment from platform *p* is flagged new only if its novelty score
+  exceeds τ<sub>p</sub>, the 95th percentile of scores on known (in-taxonomy) comments from that same
+  platform. Reddit needs only 54 known comments and no novel examples.
+- **Versioned prompts** and **standard-library HTTP** for every OpenAI call.
+
+</details>
+
+---
+
+## Results
+
+All filtering and labeling scores use the **60 hand-coded evaluation comments**, which were never used
+to tune prompts or train models.
+
+### 1 · Finding the feedback
+
+![Relevance filter F1 for keyword rule, our trained models and GPT](figures/results_relevance.png)
+
+Every local model was trained only on **2,940 GPT filter labels**. Full RoBERTa-base matches the GPT
+filter with no API cost.
+
+### 2 · Reading the request
+
+| Feedback detection | Category + subtype | Outside-taxonomy | Request + place | Evidence quotes |
+|:---:|:---:|:---:|:---:|:---:|
+| **0.87** F1 | **0.71** F1 | **0.70** F1 | **0.42** F1 | **45 / 45** verbatim |
+
+GPT’s extraction agrees with our 3-way status on 48 of 60 comments. Places are the weak spot: Reddit
+says “the 36”, “downtown” or “my stop”, not what a planner would write.
+
+### 3 · Domain shift
+
+![Category F1 on Pittsburgh and Reddit for four models](figures/results_domain_shift.png)
+
+The models that fit the formal Pittsburgh comments best lose the most on Reddit; a small amount of
+Reddit data recovers part of the gap. *(Reddit test labels here come from GPT, because only 18
+hand-coded comments contain in-taxonomy requests.)*
+
+### 4 · Novelty detection and calibration
+
+![False alarm rate with Pittsburgh and Reddit-calibrated thresholds](figures/results_calibration.png)
+
+<details>
+<summary><b>All novelty detectors (AUROC and recall)</b></summary>
+
+| Space | Detector | Hidden-category AUROC | Reddit novel AUROC | Recall (calibrated) |
+|---|---|:---:|:---:|:---:|
+| TF-IDF | Confidence threshold (MSP) | 0.68 | 0.64 | 0.12 |
+| TF-IDF | Distance: category centroid | 0.54 | 0.46 | 0.05 |
+| TF-IDF | Distance: 10 nearest | 0.62 | 0.51 | 0.08 |
+| DistilRoBERTa | Confidence threshold (MSP) | 0.60 | 0.60 | 0.04 |
+| DistilRoBERTa | Distance: category centroid | 0.54 | 0.58 | 0.14 |
+| **DistilRoBERTa** | **Distance: 10 nearest** | **0.67** | 0.61 | 0.08 |
+| RoBERTa-base | Confidence threshold (MSP) | – | 0.64 | 0.10 |
+| RoBERTa-base | Distance: category centroid | – | 0.57 | 0.07 |
+| **RoBERTa-base** | **Distance: 10 nearest** | – | **0.67** | 0.05 |
+| Qwen2.5-0.5B + LoRA | Confidence threshold (MSP) | – | 0.54 | 0.05 |
+| Qwen2.5-0.5B + LoRA | Distance: 10 nearest | – | 0.51 | 0.17 |
+| GPT | Taxonomy-aware review (60 hand-coded) | – | – | 0.62 at 6% false alarms |
+
+*Hidden-category test:* the smaller categories are split into three groups; each group is hidden
+during training, and the detectors must flag its comments as new (mean over the three groups).
+
+</details>
+
+### 5 · What is genuinely new?
+
+![From 38 candidate groups to 6 new-category candidates](figures/results_discovery.png)
+
+The taxonomy-aware review sends 5 groups back to existing subtypes, rejects 5 as not transit concerns
+(taxis, parking, roads) and 1 as too vague. About **20%** of concerns first labeled “outside” fit an
+existing subtype when checked one by one: domain shift, not novelty.
+
+<details>
+<summary><b>Animation of the first 23-concern discovery test</b></summary>
+
+![23 outside-taxonomy concerns grouped into 14 clusters and reviewed against the taxonomy](figures/category_discovery.gif)
+
+Each group is proposed as a new category (green) or rejected as not a transit concern or too vague
+(grey). [MP4](figures/category_discovery.mp4) · made with
+`ONLY=discover python video/make_video.py . figures/category_discovery.mp4`.
+
+</details>
+
+---
+
+## Repository layout
+
+```text
+reddit-transit-feedback-nlp/
+├── list_months.py · get_reddit.py · combine.py · check_results.py   ① collect Reddit comments
+├── filter_relevance.py · filter_feedback.py                        ② relevance filter, split by status
+├── label_reddit.py · show_comments.py                              ③ evidence-grounded GPT labeling
+├── score_reddit_eval.py                                            ④ GPT vs human coding
+├── discover_categories.py                                          ⑤ category discovery
+├── experiments/
+│   ├── exp_all.py          TF-IDF baselines: relevance filter, domain shift
+│   ├── human_a.py          every relevance filter vs the 60 hand-coded comments
+│   ├── novelty.py          novelty detectors with and without calibration
+│   └── prep_colab.py       training files for models/ (same splits)
+├── models/
+│   ├── train_roberta.py    fine-tune DistilRoBERTa
+│   ├── train_llm.py        full RoBERTa-base and Qwen2.5-0.5B with LoRA
+│   ├── heldout_test.py     hidden-category novelty test
+│   └── RoBERTa_transit_finetune.ipynb   Colab (GPU) version
+├── results/                results of the fine-tuned models
+├── figures/                README charts (make_readme_figures.py) and discovery animation
+├── reddit_data/ · *.csv · *.jsonl · *.xlsx                          data and labels (see Data)
+└── video/make_video.py     animation script
+```
+
+---
+
+## Quick start
+
+```bash
+python -m venv .venv
+.venv\Scripts\activate                       # Windows (macOS/Linux: source .venv/bin/activate)
+python -m pip install -r requirements.txt
+huggingface-cli login                        # avoids download rate limits
+```
+
+| Step | Command | Notes |
+|---|---|---|
+| Collect | `python get_reddit.py` then `python combine.py` | → `reddit_transit_all.csv` |
+| Filter | `python filter_relevance.py` | asks for your OpenAI key (hidden prompt) |
+| Label | `python label_reddit.py` | needs the private `taxonomy_v2.py` |
+| Evaluate | `python score_reddit_eval.py` | against `Reddit_Hand_Coding_60.xlsx` |
+| Baselines | `python experiments/exp_all.py` · `python experiments/novelty.py` | need private Pittsburgh data |
+| Train | `python experiments/prep_colab.py` then `python models/train_llm.py all` | about 5 h on a CPU |
+| Discover | `python discover_categories.py` | a few cents of API use |
+
+> [!NOTE]
+> Scripts that call GPT read the key from `OPENAI_API_KEY` or ask for it with a hidden prompt; never
+> hard-code a key. `taxonomy_v2.py` and the Pittsburgh comments (`pittsburgh_results.jsonl`) are
+> private and not part of this repository.
+
+> [!TIP]
+> On Windows, if `pip.exe` is blocked use `python -m pip`; if the optional `kernels` package is
+> blocked, run `python -m pip uninstall -y kernels` (the training scripts do not need it).
+
+---
 
 ## Data
 
-- Source: [`fddemarco/pushshift-reddit-comments`](https://huggingface.co/datasets/fddemarco/pushshift-reddit-comments)
-  on Hugging Face (monthly Parquet files, January 2012 to February 2016).
-- Subreddits: r/pittsburgh, r/transit, r/seattle, r/chicago, r/boston, r/nyc, r/sanfrancisco,
-  r/bayarea, r/washingtondc, r/philadelphia, r/portland, r/toronto, r/losangeles, r/urbanplanning.
-- Months used so far: 2015-03, 2015-06, 2015-09, 2015-12, 2016-01, 2016-02
-  (2016-02 covers only r/pittsburgh and r/transit).
-- The text in this dataset is lowercase with punctuation split into tokens; usernames are not kept.
+| | |
+|---|---|
+| **Source** | [`fddemarco/pushshift-reddit-comments`](https://huggingface.co/datasets/fddemarco/pushshift-reddit-comments) (monthly Parquet, Jan 2012 – Feb 2016) |
+| **Subreddits** | r/pittsburgh, r/transit, r/seattle, r/chicago, r/boston, r/nyc, r/sanfrancisco, r/bayarea, r/washingtondc, r/philadelphia, r/portland, r/toronto, r/losangeles, r/urbanplanning |
+| **Months** | 2015-03, 2015-06, 2015-09, 2015-12, 2016-01, 2016-02 (2016-02: r/pittsburgh and r/transit only) |
+| **Format** | lowercase, punctuation split into tokens; usernames not kept |
 
-### Files included
+<details>
+<summary><b>Files included</b></summary>
 
 | File | Contents |
 |---|---|
@@ -94,112 +237,37 @@ reddit_labels_v3.jsonl  ->  filter_feedback.py  (in taxonomy / outside taxonomy 
 | `reddit_transit_all.csv` | All months combined and cleaned (41,907 comments) |
 | `Reddit_Transit_Exploration.xlsx` | Keyword-rule exploration: comment types and places by city |
 | `pilot_300.csv` | Stratified pilot sample (294 comments, 21 per subreddit) |
-| `reddit_labels.jsonl`, `_v2`, `_v3` | GPT labels for three prompt versions (v1/v2: pilot rows 0-19, v3: rows 20-79) |
-| `reddit_request_pairs*.csv` | The same labels flattened to one row per request or concern |
-| `relevance.jsonl`, `reddit_transit_concerns.csv` | Relevance filter on 3,000 comments and the 1,574 kept comments |
-| `discovered_categories.csv`, `concern_assignments.csv` | Category discovery on all 202 outside-taxonomy concerns (38 groups) |
-| `Reddit_Hand_Coding_60.xlsx` | Blind human coding of the 60-comment evaluation set (completed) |
-| `reddit_eval_by_comment.csv` | GPT labels and human labels side by side for the 60 evaluation comments |
-| `results/*.json` | Results of the fine-tuned models (DistilRoBERTa, RoBERTa-base, Qwen2.5-0.5B) and of the hidden-category test |
+| `reddit_labels.jsonl`, `_v2`, `_v3` | GPT labels for three prompt versions (v3: 460 comments) |
+| `reddit_request_pairs*.csv` | The same labels, one row per request or concern |
+| `relevance.jsonl`, `reddit_transit_concerns.csv` | Relevance filter on 3,000 comments and the 1,574 kept |
+| `discovered_categories.csv`, `concern_assignments.csv` | Discovery on all 202 outside-taxonomy concerns (38 groups) |
+| `Reddit_Hand_Coding_60.xlsx` | Blind human coding of the 60-comment evaluation set |
+| `reddit_eval_by_comment.csv` | GPT and human labels side by side for the 60 evaluation comments |
+| `results/*.json` | Fine-tuned model results and the hidden-category test |
 
-The taxonomy definitions (`taxonomy_v2.py`) are not included. Reddit content remains subject to
-Reddit's terms; keep this repository private unless redistribution is permitted.
+</details>
 
-## Results
+---
 
-All filtering and labeling scores are measured on the 60 hand-coded evaluation comments, which were
-never used to tune prompts or train models. Domain-shift test labels on Reddit come from GPT, because
-only 18 hand-coded comments contain in-taxonomy requests.
+## Limitations and next steps
 
-**Relevance filter (F1, is this rider feedback?)**
+| Limitations | Next steps |
+|---|---|
+| Human test set is 60 Reddit comments (planned 350 Pittsburgh + 200–300 Reddit) | Larger human test sets and inter-coder agreement |
+| Some Reddit test labels come from GPT | Contrastive cross-platform training |
+| Transformers trained on a laptop CPU: 1–2 epochs, 128 tokens, one seed | Larger Qwen2.5 models (3B, 7B) with LoRA on a GPU, more seeds |
+| Request + place pairs only 0.42 F1 | Dedicated place extraction |
+| Pushshift ends in 2016; lowercase text; Toronto 382 vs Pittsburgh 41 kept comments | Fresher data from more cities |
+| Reddit is not a representative sample of riders | Add fares and safety to the taxonomy and validate with planners |
 
-| Keyword rule | TF-IDF + LR | DistilRoBERTa | RoBERTa-base | Qwen2.5-0.5B + LoRA | GPT filter | GPT detailed |
-|---|---|---|---|---|---|---|
-| 0.69 | 0.81 | 0.77 | **0.82** | 0.78 | 0.81 | 0.87 |
-
-All local models were trained only on 2,940 GPT filter labels; fine-tuned RoBERTa-base matches the
-GPT filter with no API cost.
-
-**GPT extraction vs human coding:** feedback detection 0.87 F1 · category + subtype 0.71 ·
-outside-taxonomy concerns 0.70 · request + place pairs 0.42 · same 3-way status on 48 of 60 ·
-45 of 45 evidence quotes found word for word.
-
-**Domain shift (category micro F1)**
-
-| Model | Pittsburgh-trained → Pittsburgh | → Reddit | + 112 Reddit comments → Reddit |
-|---|---|---|---|
-| TF-IDF + LR | 0.77 | 0.42 | 0.48 |
-| DistilRoBERTa | 0.80 | 0.34 | 0.42 |
-| RoBERTa-base | 0.81 | 0.38 | **0.53** |
-| Qwen2.5-0.5B + LoRA | 0.77 | 0.30 | 0.38 |
-
-The models that fit the formal Pittsburgh comments best lose the most on Reddit; a small amount of
-Reddit data recovers part of the gap.
-
-**Novelty detection and domain calibration.** Each platform gets its own threshold: the 95th
-percentile of novelty scores on known (in-taxonomy) comments from that platform (54 Reddit comments
-are enough). With the Pittsburgh threshold, up to 36% of in-taxonomy Reddit requests are falsely
-flagged as new; with the Reddit-calibrated threshold, 3-10%. Distance-based detectors are near chance
-in word space (Reddit AUROC 0.46-0.51) but reach 0.67 with 10-nearest-neighbour distance in the
-fine-tuned transformer space (hidden-category test with DistilRoBERTa, Reddit with RoBERTa-base).
-The taxonomy-aware GPT review finds 62% of new concerns at a 6% false-alarm rate.
-
-**Category discovery (202 outside-taxonomy concerns):** 38 groups → 27 pass the taxonomy-aware
-review (5 map to existing subtypes, 5 are not transit concerns, 1 too vague) → 17 after merging
-near-duplicates → 6 candidates with at least 5 concerns: fares, payment and affordability (53),
-safety and security (28), infrastructure upkeep (13), operational safety (11), travel time (7),
-passenger conduct (7). About 20% of concerns first labeled outside the taxonomy fit an existing
-subtype when checked one by one.
-
-### Category discovery, animated
-
-![23 outside-taxonomy concerns grouped into 14 clusters and reviewed against the taxonomy](figures/category_discovery.gif)
-
-*(Animation of the earlier 23-concern test run.) The 23 outside-taxonomy concerns are grouped into 14 clusters, and each group is reviewed against the existing taxonomy: proposed as a new category (green), or rejected as not a transit concern or too vague (grey). One group (operator performance) is merged into onboard operations and conduct. Names and decisions come from `discovered_categories.csv`; dot positions are only for display. [MP4](figures/category_discovery.mp4) · made with `ONLY=discover python video/make_video.py . figures/category_discovery.mp4`.*
-
-## Setup
-
-```bash
-python -m venv .venv
-.venv\Scripts\activate          # Windows
-pip install -r requirements.txt
-huggingface-cli login            # or: hf auth login  (needed to avoid rate limits when downloading)
-```
-
-Scripts that call GPT read the API key from the `OPENAI_API_KEY` environment variable or ask for it
-with a hidden prompt. Never hard-code a key.
-
-`label_reddit.py`, `score_reddit_eval.py`, and `discover_categories.py` require a taxonomy definition
-file, `taxonomy_v2.py`, which is not part of this repository. The scripts in `experiments/` and
-`models/` that use Pittsburgh comments also need that private data (`pittsburgh_results.jsonl`).
-
-On Windows, if `pip.exe` is blocked use `python -m pip`; if the optional `kernels` package is blocked,
-run `python -m pip uninstall -y kernels` (the training scripts do not need it). On a CPU,
-`python models/train_llm.py all` takes about 5 hours.
-
-## Next steps
-
-1. Contrastive cross-platform training, and larger Qwen2.5 models (3B, 7B) with LoRA on a GPU.
-2. Dedicated place extraction to lift the 0.42 request + place score.
-3. Add fares and safety to the taxonomy and validate the new categories with planners.
-4. Larger human test sets (Pittsburgh and Reddit), inter-coder agreement, and more random seeds.
-
-## Limitations
-
-- The Pushshift snapshot used here ends in February 2016, and the text is lowercased, which removes
-  capitalization cues for place names.
-- Training and evaluation labels come partly from GPT; human-coded comments are used only for testing,
-  and the human test set is small (60 comments).
-- Transformers were trained on a laptop CPU: 1-2 epochs, 128 tokens, one random seed.
-- Toronto is over-represented (382 kept comments) and Pittsburgh under-represented (41).
-- Reddit is not a representative sample of transit riders.
+---
 
 ## License
 
-The code is released under the MIT License (see `LICENSE`). The license covers the code only;
-the Reddit comments in the data files remain subject to Reddit's terms.
+The code is released under the MIT License (see `LICENSE`). The license covers the code only; the
+Reddit comments in the data files remain subject to Reddit’s terms.
 
 ## Authors
 
-Syeda Tamzida Akter and Vincent Nyamollo, Worcester Polytechnic Institute.
-Syeda Tamzida Akter is in the Department of Civil, Environmental and Architectural Engineering.
+**Syeda Tamzida Akter** (Department of Civil, Environmental and Architectural Engineering) and
+**Vincent Nyamollo**, Worcester Polytechnic Institute.
