@@ -37,9 +37,9 @@ except ImportError:
              "Place your taxonomy file next to this script.")
 
 # ===== SETTINGS =====
-MAX_CONCERNS = 25          # small test first; use a big number (e.g. 5000) for the full run
-SIMILARITY = 0.45          # 0-1; higher = stricter groups (more, smaller groups)
-MIN_GROUP_SIZE = 3         # groups smaller than this are marked "needs more examples"
+MAX_CONCERNS = 5000        # all outside-taxonomy concerns
+SIMILARITY = 0.40          # 0-1; higher = stricter groups (more, smaller groups)
+MIN_GROUP_SIZE = 5         # groups smaller than this are marked "needs more examples"
 CHAT_MODEL = "gpt-5.6-luna"
 EMBED_MODEL = "text-embedding-3-small"
 OUT_GROUPS = "discovered_categories.csv"
@@ -77,14 +77,20 @@ def embed(api_key, texts):
     return vecs
 
 
-def chat_json(api_key, system, user):
-    data = post(api_key, "chat/completions", {
-        "model": CHAT_MODEL,
-        "messages": [{"role": "system", "content": system}, {"role": "user", "content": user}],
-        "max_completion_tokens": 3000,
-        "response_format": {"type": "json_object"},
-    })
-    return json.loads(data["choices"][0]["message"]["content"])
+def chat_json(api_key, system, user, max_tokens=4000):
+    for attempt in range(3):
+        data = post(api_key, "chat/completions", {
+            "model": CHAT_MODEL,
+            "messages": [{"role": "system", "content": system}, {"role": "user", "content": user}],
+            "max_completion_tokens": max_tokens,
+            "response_format": {"type": "json_object"},
+        })
+        content = data["choices"][0]["message"].get("content") or ""
+        try:
+            return json.loads(content)
+        except json.JSONDecodeError:
+            max_tokens *= 2          # answer was cut off or empty -> retry with more room
+    return {}
 
 
 def cosine(a, b):
@@ -221,7 +227,9 @@ def main():
     if len(candidates) > 1:
         print("\nChecking new-category candidates for redundancy...")
         listing = "\n".join(f"- {c['name']} ({c['size']} concerns): {c['definition']}" for c in candidates)
-        mres = chat_json(api_key, MERGE_SYSTEM, listing)
+        mres = chat_json(api_key, MERGE_SYSTEM, listing, max_tokens=12000)
+        if not mres:
+            print("  (redundancy check gave no answer - results saved without merges)")
         for m in mres.get("merge_groups") or []:
             for name in m.get("merge") or []:
                 if name != m.get("keep_name"):

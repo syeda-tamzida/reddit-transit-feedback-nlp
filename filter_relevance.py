@@ -28,7 +28,7 @@ from concurrent.futures import ThreadPoolExecutor, as_completed
 
 # ===== SETTINGS =====
 INPUT_FILE = "reddit_transit_all.csv"
-LIMIT = 200              # test on 200 first; then set to 100000 for all 41,907
+LIMIT = 3000             # 3,000 comments = training data for the local models (about 150 calls)
 BATCH_SIZE = 20          # comments per API call
 WORKERS = 4              # calls running at the same time
 MAX_CHARS = 1500         # very long comments are cut to this length

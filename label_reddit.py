@@ -45,12 +45,11 @@ except ImportError:
 
 # ===== SETTINGS =====
 PROMPT_VERSION = "v3"
-INPUT_FILE = "pilot_300.csv"
-# Which rows of pilot_300.csv to label (row 0 = first comment).
-# Rows 0-19 were used to tune the prompt, so rows 20-79 are a SEPARATE evaluation set.
-# These 60 are the comments in the hand-coding sheet. Later, use ROW_START = 0, ROW_END = 300.
-ROW_START = 20
-ROW_END = 80
+INPUT_FILE = "reddit_transit_concerns.csv"   # comments KEPT by filter_relevance.py
+# Label the first 400 kept comments as TRAINING data for the local models.
+# The 60 evaluation comments (pilot rows 20-79) are skipped automatically, so they stay test-only.
+ROW_START = 0
+ROW_END = 400
 MODEL = "gpt-5.6-luna"
 OUTPUT_JSONL = f"reddit_labels_{PROMPT_VERSION}.jsonl"
 OUTPUT_PAIRS = f"reddit_request_pairs_{PROMPT_VERSION}.csv"
@@ -299,8 +298,14 @@ def main():
     if not api_key:
         sys.exit("No API key given.")
 
+    eval_ids = set()
+    if os.path.exists("pilot_300.csv"):
+        with open("pilot_300.csv", encoding="utf-8-sig") as f:
+            eval_ids = {r["id"] for r in list(csv.DictReader(f))[20:80]}
     with open(INPUT_FILE, encoding="utf-8-sig") as f:
-        rows = list(csv.DictReader(f))[ROW_START:ROW_END]
+        rows = [r for r in csv.DictReader(f) if r["id"] not in eval_ids][ROW_START:ROW_END]
+    for r in rows:
+        r.setdefault("city", r["subreddit"])
 
     done = set()
     if os.path.exists(OUTPUT_JSONL):

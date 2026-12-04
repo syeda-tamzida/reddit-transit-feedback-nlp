@@ -1,0 +1,116 @@
+{
+  "G1 service level": {
+    "TF-IDF | Confidence threshold (MSP)": {
+      "AUROC": 0.6754816489075449,
+      "AUPRC": 0.2785940335523147,
+      "TPR": 0.11052631578947368,
+      "FPR": 0.041922290388548056
+    },
+    "TF-IDF | Distance: category centroid": {
+      "AUROC": 0.5640404692713379,
+      "AUPRC": 0.18033958490974727,
+      "TPR": 0.02631578947368421,
+      "FPR": 0.046012269938650305
+    },
+    "TF-IDF | Distance: kNN (k=10)": {
+      "AUROC": 0.6308093854267571,
+      "AUPRC": 0.24401184228246905,
+      "TPR": 0.16842105263157894,
+      "FPR": 0.08282208588957055
+    },
+    "DistilRoBERTa | Confidence threshold (MSP)": {
+      "AUROC": 0.6268055107092886,
+      "AUPRC": 0.19657929600949392,
+      "TPR": 0.010526315789473684,
+      "FPR": 0.034764826175869123
+    },
+    "DistilRoBERTa | Distance: category centroid": {
+      "AUROC": 0.5047303842428157,
+      "AUPRC": 0.15888248088930537,
+      "TPR": 0.021052631578947368,
+      "FPR": 0.03067484662576687
+    },
+    "DistilRoBERTa | Distance: kNN (k=10)": {
+      "AUROC": 0.6687762350661931,
+      "AUPRC": 0.2511132987461489,
+      "TPR": 0.11052631578947368,
+      "FPR": 0.053169734151329244
+    }
+  },
+  "G2 stops and access": {
+    "TF-IDF | Confidence threshold (MSP)": {
+      "AUROC": 0.6566833056017748,
+      "AUPRC": 0.07628443695947565,
+      "TPR": 0.06349206349206349,
+      "FPR": 0.051580698835274545
+    },
+    "TF-IDF | Distance: category centroid": {
+      "AUROC": 0.5351002297757705,
+      "AUPRC": 0.058099781649629784,
+      "TPR": 0.047619047619047616,
+      "FPR": 0.03743760399334443
+    },
+    "TF-IDF | Distance: kNN (k=10)": {
+      "AUROC": 0.5953041227583656,
+      "AUPRC": 0.06976499828987072,
+      "TPR": 0.12698412698412698,
+      "FPR": 0.064891846921797
+    },
+    "DistilRoBERTa | Confidence threshold (MSP)": {
+      "AUROC": 0.5452552623933655,
+      "AUPRC": 0.07664621323495878,
+      "TPR": 0.07936507936507936,
+      "FPR": 0.06655574043261231
+    },
+    "DistilRoBERTa | Distance: category centroid": {
+      "AUROC": 0.5230303990703324,
+      "AUPRC": 0.07431989560256225,
+      "TPR": 0.07936507936507936,
+      "FPR": 0.0524126455906822
+    },
+    "DistilRoBERTa | Distance: kNN (k=10)": {
+      "AUROC": 0.6131843752476033,
+      "AUPRC": 0.0989795215494019,
+      "TPR": 0.14285714285714285,
+      "FPR": 0.048252911813643926
+    }
+  },
+  "G3 network, transfers, info, equity": {
+    "TF-IDF | Confidence threshold (MSP)": {
+      "AUROC": 0.721747716025885,
+      "AUPRC": 0.16454608528686585,
+      "TPR": 0.14864864864864866,
+      "FPR": 0.04665492957746479
+    },
+    "TF-IDF | Distance: category centroid": {
+      "AUROC": 0.5344856299961934,
+      "AUPRC": 0.06845790377952692,
+      "TPR": 0.02702702702702703,
+      "FPR": 0.03697183098591549
+    },
+    "TF-IDF | Distance: kNN (k=10)": {
+      "AUROC": 0.6290088503996955,
+      "AUPRC": 0.08463929369071886,
+      "TPR": 0.0945945945945946,
+      "FPR": 0.06778169014084508
+    },
+    "DistilRoBERTa | Confidence threshold (MSP)": {
+      "AUROC": 0.6281047773125237,
+      "AUPRC": 0.07969558663097008,
+      "TPR": 0.05405405405405406,
+      "FPR": 0.056338028169014086
+    },
+    "DistilRoBERTa | Distance: category centroid": {
+      "AUROC": 0.5824371907118386,
+      "AUPRC": 0.08732659668288194,
+      "TPR": 0.10810810810810811,
+      "FPR": 0.05369718309859155
+    },
+    "DistilRoBERTa | Distance: kNN (k=10)": {
+      "AUROC": 0.7374262466692043,
+      "AUPRC": 0.1954174531742243,
+      "TPR": 0.21621621621621623,
+      "FPR": 0.05017605633802817
+    }
+  }
+}

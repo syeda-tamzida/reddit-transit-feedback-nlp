@@ -10,3 +10,9 @@ downloads/
 __pycache__/
 *.pyc
 .env
+
+# model training files built by experiments/prep_colab.py
+# (categories.csv contains Pittsburgh comments, which are private)
+models/categories.csv
+models/relevance.csv
+colab_roberta/

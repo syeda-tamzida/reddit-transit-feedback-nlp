@@ -1,0 +1,47 @@
+{
+  "A_relevance_roberta": {
+    "P": 0.7352941176470589,
+    "R": 0.8064516129032258,
+    "F1": 0.7692307692307693
+  },
+  "C_domain_shift_roberta": {
+    "Pittsburgh only": {
+      "pitt_micro": 0.7990999678559949,
+      "pitt_macro": 0.2418907275362183,
+      "reddit_micro": 0.34234234234234234,
+      "reddit_macro": 0.12604032604032606
+    },
+    "Pittsburgh + Reddit": {
+      "pitt_micro": 0.8087121212121212,
+      "pitt_macro": 0.2930162710679615,
+      "reddit_micro": 0.41818181818181815,
+      "reddit_macro": 0.16282642089093702
+    }
+  },
+  "D_novelty_roberta": {
+    "Confidence threshold (MSP)": {
+      "AUROC": 0.5954269234730662,
+      "AUPRC": 0.7039751737011591,
+      "TPR_pitt": 0.3533834586466165,
+      "FPR_pitt": 0.2602739726027397,
+      "TPR_reddit": 0.03759398496240601,
+      "FPR_reddit": 0.0273972602739726
+    },
+    "Distance: category centroid": {
+      "AUROC": 0.5766814296014007,
+      "AUPRC": 0.70978683860696,
+      "TPR_pitt": 0.24812030075187969,
+      "FPR_pitt": 0.1917808219178082,
+      "TPR_reddit": 0.14285714285714285,
+      "FPR_reddit": 0.0958904109589041
+    },
+    "Distance: kNN (k=10)": {
+      "AUROC": 0.609743536924503,
+      "AUPRC": 0.724476829000229,
+      "TPR_pitt": 0.48872180451127817,
+      "FPR_pitt": 0.3561643835616438,
+      "TPR_reddit": 0.07518796992481203,
+      "FPR_reddit": 0.0821917808219178
+    }
+  }
+}
