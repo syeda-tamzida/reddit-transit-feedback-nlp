@@ -277,4 +277,4 @@ Worcester Polytechnic Institute.
 | Contributor | Role |
 |---|---|
 | **Vincent Nyamollo** | CS554 project teammate, Worcester Polytechnic Institute |
-| **Dr. Lindsay Graff** | Research advisor, Worcester Polytechnic Institute |
+| **[Dr. Lindsay Graff](https://github.com/lgraff)** | Research advisor, Worcester Polytechnic Institute |
